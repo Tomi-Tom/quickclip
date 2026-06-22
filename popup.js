@@ -1,4 +1,4 @@
-import { makeClip, addClip, removeClip, toMarkdown, toJSON, relativeTime } from './src/clips.js'
+import { makeClip, addClip, removeClip, toMarkdown, toJSON, relativeTime, filterClips } from './src/clips.js'
 import { PREMIUM_FEATURES, DEFAULT_SETTINGS } from './src/gating.js'
 
 const hasChrome = typeof chrome !== 'undefined' && chrome.scripting && chrome.tabs && chrome.storage
@@ -13,6 +13,7 @@ const DEMO = [
 ]
 
 let clips = []
+let query = ''
 
 async function load() {
   if (hasChrome) {
@@ -32,12 +33,22 @@ async function persist() {
 function render() {
   const ul = $('clips')
   ul.innerHTML = ''
-  $('count').textContent = clips.length ? `${clips.length} clip(s)` : ''
+  const search = $('search')
+  if (search) search.style.display = clips.length ? '' : 'none'
   if (!clips.length) {
+    $('count').textContent = ''
     ul.innerHTML = '<li class="empty">No clips yet. Select text on a page, then clip it.</li>'
     return
   }
-  for (const c of clips) {
+  const shown = filterClips(clips, query)
+  $('count').textContent = query
+    ? `${shown.length} / ${clips.length} clip(s)`
+    : `${clips.length} clip(s)`
+  if (!shown.length) {
+    ul.innerHTML = '<li class="empty">No clip matches your search.</li>'
+    return
+  }
+  for (const c of shown) {
     const li = document.createElement('li')
     li.className = 'clip'
     li.innerHTML =
@@ -91,6 +102,7 @@ async function copyOut(text, label) {
   }
 }
 
+$('search').addEventListener('input', (e) => { query = e.target.value; render() })
 $('clip').addEventListener('click', clipSelection)
 $('exp-md').addEventListener('click', () => copyOut(toMarkdown(clips), 'Markdown'))
 $('exp-json').addEventListener('click', () => copyOut(toJSON(clips), 'JSON'))

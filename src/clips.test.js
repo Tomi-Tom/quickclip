@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { makeClip, addClip, removeClip, toMarkdown, toJSON, atFreeLimit, relativeTime } from './clips.js'
+import { makeClip, addClip, removeClip, toMarkdown, toJSON, atFreeLimit, relativeTime, filterClips } from './clips.js'
 import { canExport, FREE_EXPORTS } from './gating.js'
 
 const clip = (over) => makeClip({ text: 'hello', url: 'https://a.dev', title: 'A', ts: 1, ...over })
@@ -84,6 +84,28 @@ describe('relativeTime', () => {
   })
   it('never shows a negative time for a future ts', () => {
     expect(relativeTime(NOW + mn, NOW)).toBe('just now')
+  })
+})
+
+describe('filterClips', () => {
+  const list = [
+    makeClip({ text: 'Local-first design', url: 'https://news.ycombinator.com', title: 'Hacker News', ts: 3 }),
+    makeClip({ text: 'Manifest V3 workers', url: 'https://developer.chrome.com', title: 'Chrome Docs', ts: 2 }),
+    makeClip({ text: 'A nice quote', url: 'https://example.com', title: 'Example', ts: 1 }),
+  ]
+  it('returns the list unchanged for an empty query', () => {
+    expect(filterClips(list, '')).toHaveLength(3)
+    expect(filterClips(list, '   ')).toHaveLength(3)
+  })
+  it('matches clip text case-insensitively', () => {
+    expect(filterClips(list, 'manifest').map((c) => c.text)).toEqual(['Manifest V3 workers'])
+  })
+  it('matches the title and the url too', () => {
+    expect(filterClips(list, 'hacker')).toHaveLength(1)
+    expect(filterClips(list, 'chrome.com')).toHaveLength(1)
+  })
+  it('returns nothing when there is no match', () => {
+    expect(filterClips(list, 'zzzz')).toEqual([])
   })
 })
 
