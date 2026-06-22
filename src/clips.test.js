@@ -1,0 +1,72 @@
+import { describe, it, expect } from 'vitest'
+import { makeClip, addClip, removeClip, toMarkdown, toJSON, atFreeLimit } from './clips.js'
+import { canExport, FREE_EXPORTS } from './gating.js'
+
+const clip = (over) => makeClip({ text: 'hello', url: 'https://a.dev', title: 'A', ts: 1, ...over })
+
+describe('makeClip', () => {
+  it('normalises whitespace and falls back title to url', () => {
+    const c = makeClip({ text: '  multi   space\n', url: 'https://x.dev', ts: 2 })
+    expect(c.text).toBe('multi space')
+    expect(c.title).toBe('https://x.dev')
+  })
+  it('gives a stable id for identical content+ts', () => {
+    expect(makeClip({ text: 'x', url: 'u', ts: 5 }).id).toBe(makeClip({ text: 'x', url: 'u', ts: 5 }).id)
+  })
+})
+
+describe('addClip', () => {
+  it('prepends new clips', () => {
+    const list = addClip([], clip({ text: 'one' }))
+    const list2 = addClip(list, clip({ text: 'two' }))
+    expect(list2.map((c) => c.text)).toEqual(['two', 'one'])
+  })
+  it('dedupes by text+url (moves it to top, no duplicate)', () => {
+    let l = addClip([], clip({ text: 'dup' }))
+    l = addClip(l, clip({ text: 'other' }))
+    l = addClip(l, clip({ text: 'dup' }))
+    expect(l.map((c) => c.text)).toEqual(['dup', 'other'])
+  })
+  it('ignores empty text', () => {
+    expect(addClip([], clip({ text: '   ' }))).toEqual([])
+  })
+  it('caps the list at the limit', () => {
+    let l = []
+    for (let i = 0; i < 5; i++) l = addClip(l, clip({ text: 'c' + i }), 3)
+    expect(l).toHaveLength(3)
+    expect(l[0].text).toBe('c4')
+  })
+})
+
+describe('removeClip', () => {
+  it('removes by id', () => {
+    const c = clip({ text: 'x' })
+    expect(removeClip([c], c.id)).toEqual([])
+  })
+})
+
+describe('exports', () => {
+  const list = [clip({ text: 'first', url: 'https://a.dev', title: 'A' })]
+  it('markdown links to the source', () => {
+    expect(toMarkdown(list)).toBe('- first — [A](https://a.dev)')
+  })
+  it('json is valid and strips internal id', () => {
+    const parsed = JSON.parse(toJSON(list))
+    expect(parsed[0]).toEqual({ text: 'first', url: 'https://a.dev', title: 'A', ts: 1 })
+  })
+})
+
+describe('atFreeLimit', () => {
+  it('flags when the cap is reached', () => {
+    expect(atFreeLimit([1, 2], 2)).toBe(true)
+    expect(atFreeLimit([1], 2)).toBe(false)
+  })
+})
+
+describe('gating', () => {
+  it('free formats always allowed, premium formats gated', () => {
+    FREE_EXPORTS.forEach((f) => expect(canExport(f, { premium: false })).toBe(true))
+    expect(canExport('csv', { premium: false })).toBe(false)
+    expect(canExport('csv', { premium: true })).toBe(true)
+  })
+})

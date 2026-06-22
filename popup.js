@@ -1,0 +1,101 @@
+import { makeClip, addClip, removeClip, toMarkdown, toJSON } from './src/clips.js'
+import { PREMIUM_FEATURES, DEFAULT_SETTINGS } from './src/gating.js'
+
+const hasChrome = typeof chrome !== 'undefined' && chrome.scripting && chrome.tabs && chrome.storage
+const settings = { ...DEFAULT_SETTINGS }
+const $ = (id) => document.getElementById(id)
+
+// Demo seed so the popup is meaningful when opened outside the extension (screenshots).
+const DEMO = [
+  makeClip({ text: 'Local-first means your data never leaves the device.', url: 'https://news.ycombinator.com/item', title: 'Hacker News', ts: 3 }),
+  makeClip({ text: 'Manifest V3 service workers replace background pages.', url: 'https://developer.chrome.com/docs/extensions', title: 'Chrome for Developers', ts: 2 }),
+  makeClip({ text: 'A useful quote worth keeping for later.', url: 'https://example.com/article', title: 'Example article', ts: 1 }),
+]
+
+let clips = []
+
+async function load() {
+  if (hasChrome) {
+    const { clips: stored } = await chrome.storage.local.get('clips')
+    clips = stored || []
+  } else {
+    clips = DEMO
+  }
+  render()
+}
+
+async function persist() {
+  if (hasChrome) await chrome.storage.local.set({ clips })
+  render()
+}
+
+function render() {
+  const ul = $('clips')
+  ul.innerHTML = ''
+  $('count').textContent = clips.length ? `${clips.length} clip(s)` : ''
+  if (!clips.length) {
+    ul.innerHTML = '<li class="empty">No clips yet. Select text on a page, then clip it.</li>'
+    return
+  }
+  for (const c of clips) {
+    const li = document.createElement('li')
+    li.className = 'clip'
+    li.innerHTML =
+      `<div class="clip-text"></div><div class="clip-meta"><span class="clip-src"></span>` +
+      `<button class="del" title="Delete">✕</button></div>`
+    li.querySelector('.clip-text').textContent = c.text
+    li.querySelector('.clip-src').textContent = c.title || c.url
+    li.querySelector('.del').addEventListener('click', async () => {
+      clips = removeClip(clips, c.id)
+      await persist()
+    })
+    ul.appendChild(li)
+  }
+}
+
+async function clipSelection() {
+  const status = $('status')
+  if (!hasChrome) {
+    status.textContent = '(preview — in the extension, this clips the active page’s selection)'
+    return
+  }
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
+    const [{ result }] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => ({ text: String(window.getSelection()), url: location.href, title: document.title }),
+    })
+    if (!result || !result.text.trim()) {
+      status.textContent = 'Select some text on the page first.'
+      return
+    }
+    clips = addClip(clips, makeClip({ ...result, ts: Date.now() }))
+    await persist()
+    status.textContent = '✓ Clipped'
+  } catch {
+    status.textContent = 'Couldn’t clip this page.'
+  }
+}
+
+async function copyOut(text, label) {
+  try {
+    await navigator.clipboard.writeText(text)
+    $('status').textContent = `✓ ${label} copied to clipboard`
+  } catch {
+    $('status').textContent = 'Copy failed'
+  }
+}
+
+$('clip').addEventListener('click', clipSelection)
+$('exp-md').addEventListener('click', () => copyOut(toMarkdown(clips), 'Markdown'))
+$('exp-json').addEventListener('click', () => copyOut(toJSON(clips), 'JSON'))
+$('upsell').addEventListener('click', () => { $('status').textContent = 'Premium coming soon — thanks!' })
+
+const pl = $('premium-list')
+for (const f of PREMIUM_FEATURES) {
+  const li = document.createElement('li')
+  li.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>${f.label}</span>`
+  pl.appendChild(li)
+}
+
+load()
