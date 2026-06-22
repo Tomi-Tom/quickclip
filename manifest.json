@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Quick Clip \u2014 Highlight & clip (local)",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Clip snippets from web pages and keep them locally. Fast, zero tracking, minimal permissions. Export to Markdown / JSON.",
   "permissions": [
     "activeTab",

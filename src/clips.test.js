@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { makeClip, addClip, removeClip, toMarkdown, toJSON, atFreeLimit, relativeTime, filterClips } from './clips.js'
-import { canExport, FREE_EXPORTS } from './gating.js'
+import { makeClip, addClip, removeClip, toMarkdown, toJSON, atFreeLimit, relativeTime, filterClips, exportFilename } from './clips.js'
+import { canExport, FREE_EXPORTS, PREMIUM_FEATURES } from './gating.js'
 
 const clip = (over) => makeClip({ text: 'hello', url: 'https://a.dev', title: 'A', ts: 1, ...over })
 
@@ -109,10 +109,30 @@ describe('filterClips', () => {
   })
 })
 
+describe('exportFilename', () => {
+  const NOW = Date.UTC(2023, 10, 14) // 2023-11-14
+  it('builds a dated, extensioned filename', () => {
+    expect(exportFilename('md', NOW)).toBe('quickclip-2023-11-14.md')
+    expect(exportFilename('json', NOW)).toBe('quickclip-2023-11-14.json')
+  })
+  it('sanitises a dirty extension and falls back to txt', () => {
+    expect(exportFilename('.MD', NOW)).toBe('quickclip-2023-11-14.md')
+    expect(exportFilename('', NOW)).toBe('quickclip-2023-11-14.txt')
+    expect(exportFilename('../../evil', NOW)).toBe('quickclip-2023-11-14.evil')
+  })
+})
+
 describe('gating', () => {
   it('free formats always allowed, premium formats gated', () => {
     FREE_EXPORTS.forEach((f) => expect(canExport(f, { premium: false })).toBe(true))
     expect(canExport('csv', { premium: false })).toBe(false)
     expect(canExport('csv', { premium: true })).toBe(true)
+  })
+  it('does not advertise cloud sync (local-first, zero-server)', () => {
+    const ids = PREMIUM_FEATURES.map((f) => f.id)
+    expect(ids).not.toContain('sync')
+    const labels = PREMIUM_FEATURES.map((f) => f.label.toLowerCase()).join(' ')
+    expect(labels).not.toContain('cloud')
+    expect(labels).not.toContain('sync')
   })
 })

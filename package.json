@@ -1,8 +1,8 @@
 {
   "name": "quickclip",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
-  "description": "Clippe et sauvegarde des extraits de pages web, en local. Rapide, z\u00e9ro tracking, Chrome MV3.",
+  "description": "Clip and save snippets from web pages, locally. Fast, zero tracking, Chrome MV3.",
   "type": "module",
   "scripts": {
     "test": "vitest run"

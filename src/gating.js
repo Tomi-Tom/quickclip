@@ -1,18 +1,18 @@
 // Freemium gating — pure, testable.
 // FREE   : unlimited local clips (within a generous local cap), full-text search,
-//          export Markdown & JSON.
-// PREMIUM: cloud sync across devices, tags & saved searches, more export formats.
-// NB: basic search is now a free feature, so the premium tier advertises tags
-// and saved searches instead — keeping the offer honest.
+//          export Markdown & JSON (downloaded as files).
+// PREMIUM: tags & saved searches, more export formats (CSV / HTML).
+// Quick Clip is local-first / zero-server by design, so we do NOT advertise
+// cloud sync — it is not implementable in this stack and would be vaporware.
+// The premium offer stays honest: features that ship locally.
 
 export const PREMIUM_FEATURES = [
-  { id: 'sync', label: 'Cloud sync across devices' },
   { id: 'tags', label: 'Tags & saved searches' },
-  { id: 'export-pro', label: 'Export to Notion / CSV / HTML' },
+  { id: 'export-pro', label: 'Export to CSV / HTML' },
 ]
 
 export const FREE_EXPORTS = ['markdown', 'json']
-export const PREMIUM_EXPORTS = ['notion', 'csv', 'html']
+export const PREMIUM_EXPORTS = ['csv', 'html']
 
 export const DEFAULT_SETTINGS = { premium: false }
 

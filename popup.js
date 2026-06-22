@@ -1,4 +1,4 @@
-import { makeClip, addClip, removeClip, toMarkdown, toJSON, relativeTime, filterClips } from './src/clips.js'
+import { makeClip, addClip, removeClip, toMarkdown, toJSON, relativeTime, filterClips, exportFilename } from './src/clips.js'
 import { PREMIUM_FEATURES, DEFAULT_SETTINGS } from './src/gating.js'
 
 const hasChrome = typeof chrome !== 'undefined' && chrome.scripting && chrome.tabs && chrome.storage
@@ -93,7 +93,34 @@ async function clipSelection() {
   }
 }
 
+// Truly export: download a file to disk (Blob + anchor). Labels match behaviour.
+function downloadOut(text, ext, mime, label) {
+  if (!clips.length) {
+    $('status').textContent = 'Nothing to export yet.'
+    return
+  }
+  try {
+    const blob = new Blob([text], { type: mime })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = exportFilename(ext)
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+    $('status').textContent = `✓ ${label} downloaded`
+  } catch {
+    $('status').textContent = 'Export failed'
+  }
+}
+
+// Separate, clearly-labelled Copy action (copies the current clips as Markdown).
 async function copyOut(text, label) {
+  if (!clips.length) {
+    $('status').textContent = 'Nothing to copy yet.'
+    return
+  }
   try {
     await navigator.clipboard.writeText(text)
     $('status').textContent = `✓ ${label} copied to clipboard`
@@ -104,8 +131,9 @@ async function copyOut(text, label) {
 
 $('search').addEventListener('input', (e) => { query = e.target.value; render() })
 $('clip').addEventListener('click', clipSelection)
-$('exp-md').addEventListener('click', () => copyOut(toMarkdown(clips), 'Markdown'))
-$('exp-json').addEventListener('click', () => copyOut(toJSON(clips), 'JSON'))
+$('exp-md').addEventListener('click', () => downloadOut(toMarkdown(clips), 'md', 'text/markdown', 'Markdown'))
+$('exp-json').addEventListener('click', () => downloadOut(toJSON(clips), 'json', 'application/json', 'JSON'))
+$('copy-md').addEventListener('click', () => copyOut(toMarkdown(clips), 'Markdown'))
 $('upsell').addEventListener('click', () => { $('status').textContent = 'Premium coming soon — thanks!' })
 
 const pl = $('premium-list')
