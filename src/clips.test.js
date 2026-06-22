@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { makeClip, addClip, removeClip, toMarkdown, toJSON, atFreeLimit } from './clips.js'
+import { makeClip, addClip, removeClip, toMarkdown, toJSON, atFreeLimit, relativeTime } from './clips.js'
 import { canExport, FREE_EXPORTS } from './gating.js'
 
 const clip = (over) => makeClip({ text: 'hello', url: 'https://a.dev', title: 'A', ts: 1, ...over })
@@ -60,6 +60,30 @@ describe('atFreeLimit', () => {
   it('flags when the cap is reached', () => {
     expect(atFreeLimit([1, 2], 2)).toBe(true)
     expect(atFreeLimit([1], 2)).toBe(false)
+  })
+})
+
+describe('relativeTime', () => {
+  const NOW = 1_700_000_000_000
+  const mn = 60_000
+  it('returns empty for missing timestamps', () => {
+    expect(relativeTime(0, NOW)).toBe('')
+    expect(relativeTime(undefined, NOW)).toBe('')
+  })
+  it('reads "just now" under a minute', () => {
+    expect(relativeTime(NOW - 30_000, NOW)).toBe('just now')
+  })
+  it('counts minutes, hours and days', () => {
+    expect(relativeTime(NOW - 5 * mn, NOW)).toBe('5m ago')
+    expect(relativeTime(NOW - 3 * 60 * mn, NOW)).toBe('3h ago')
+    expect(relativeTime(NOW - 2 * 24 * 60 * mn, NOW)).toBe('2d ago')
+    expect(relativeTime(NOW - 2 * 7 * 24 * 60 * mn, NOW)).toBe('2w ago')
+  })
+  it('falls back to an ISO date for old clips', () => {
+    expect(relativeTime(NOW - 60 * 24 * 60 * mn, NOW)).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+  it('never shows a negative time for a future ts', () => {
+    expect(relativeTime(NOW + mn, NOW)).toBe('just now')
   })
 })
 

@@ -1,4 +1,4 @@
-import { makeClip, addClip, removeClip, toMarkdown, toJSON } from './src/clips.js'
+import { makeClip, addClip, removeClip, toMarkdown, toJSON, relativeTime } from './src/clips.js'
 import { PREMIUM_FEATURES, DEFAULT_SETTINGS } from './src/gating.js'
 
 const hasChrome = typeof chrome !== 'undefined' && chrome.scripting && chrome.tabs && chrome.storage
@@ -7,9 +7,9 @@ const $ = (id) => document.getElementById(id)
 
 // Demo seed so the popup is meaningful when opened outside the extension (screenshots).
 const DEMO = [
-  makeClip({ text: 'Local-first means your data never leaves the device.', url: 'https://news.ycombinator.com/item', title: 'Hacker News', ts: 3 }),
-  makeClip({ text: 'Manifest V3 service workers replace background pages.', url: 'https://developer.chrome.com/docs/extensions', title: 'Chrome for Developers', ts: 2 }),
-  makeClip({ text: 'A useful quote worth keeping for later.', url: 'https://example.com/article', title: 'Example article', ts: 1 }),
+  makeClip({ text: 'Local-first means your data never leaves the device.', url: 'https://news.ycombinator.com/item', title: 'Hacker News', ts: Date.now() - 2 * 60 * 1000 }),
+  makeClip({ text: 'Manifest V3 service workers replace background pages.', url: 'https://developer.chrome.com/docs/extensions', title: 'Chrome for Developers', ts: Date.now() - 3 * 60 * 60 * 1000 }),
+  makeClip({ text: 'A useful quote worth keeping for later.', url: 'https://example.com/article', title: 'Example article', ts: Date.now() - 2 * 24 * 60 * 60 * 1000 }),
 ]
 
 let clips = []
@@ -42,9 +42,14 @@ function render() {
     li.className = 'clip'
     li.innerHTML =
       `<div class="clip-text"></div><div class="clip-meta"><span class="clip-src"></span>` +
-      `<button class="del" title="Delete">✕</button></div>`
+      `<span class="clip-meta-right"><span class="clip-time"></span>` +
+      `<button class="del" title="Delete">✕</button></span></div>`
     li.querySelector('.clip-text').textContent = c.text
     li.querySelector('.clip-src').textContent = c.title || c.url
+    const rel = relativeTime(c.ts)
+    const timeEl = li.querySelector('.clip-time')
+    timeEl.textContent = rel
+    if (rel) timeEl.title = new Date(c.ts).toLocaleString()
     li.querySelector('.del').addEventListener('click', async () => {
       clips = removeClip(clips, c.id)
       await persist()
